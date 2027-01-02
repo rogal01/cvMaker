@@ -117,11 +117,9 @@ export class LocalkeywordsExtractor {
      * marker is found, the text is returned unchanged rather than guessing.
      */
     private static stripBoilerplate(text: string): string {
-        const result = text;
-
         let earliestLeadIdx = -1;
         for (const marker of this.LEADING_CUTOFF_MARKERS) {
-            const match = result.match(marker);
+            const match = text.match(marker);
             if (match && match.index !== undefined) {
                 if (earliestLeadIdx === -1 || match.index < earliestLeadIdx) {
                     earliestLeadIdx = match.index;
@@ -129,32 +127,41 @@ export class LocalkeywordsExtractor {
             }
         }
 
+        // The tail is only looked for at or after the requirements section, so a
+        // marker in the intro ("we are an equal opportunity employer") cannot
+        // swallow the offer, while a "Benefits & perks" block after the
+        // requirements is still cut.
+        const searchFrom = earliestLeadIdx === -1 ? 0 : earliestLeadIdx;
+        const tailRegion = text.slice(searchFrom);
+
         let earliestTailIdx = -1;
         for (const marker of this.TRAILING_CUTOFF_MARKERS) {
-            const match = result.match(marker);
+            const match = tailRegion.match(marker);
             if (match && match.index !== undefined) {
-                if (earliestTailIdx === -1 || match.index < earliestTailIdx) {
-                    earliestTailIdx = match.index;
+                const at = searchFrom + match.index;
+                if (earliestTailIdx === -1 || at < earliestTailIdx) {
+                    earliestTailIdx = at;
                 }
             }
         }
-        // A company pitch that opens the offer is not a tail: what follows it
-        // is the offer itself. It is only cut when a requirements section comes
-        // before it.
+        // A company pitch that opens the offer is not a tail: what follows it is
+        // the offer itself. With no requirements section to anchor it, it only
+        // counts when it starts in the second half of the text.
         for (const marker of this.COMPANY_PITCH_MARKERS) {
-            const match = result.match(marker);
+            const match = tailRegion.match(marker);
             if (!match || match.index === undefined) continue;
-            const comesAfterRequirements = earliestLeadIdx !== -1 && match.index > earliestLeadIdx;
-            if (comesAfterRequirements && (earliestTailIdx === -1 || match.index < earliestTailIdx)) {
-                earliestTailIdx = match.index;
+            const at = searchFrom + match.index;
+            if (earliestLeadIdx === -1 && at < text.length / 2) continue;
+            if (earliestTailIdx === -1 || at < earliestTailIdx) {
+                earliestTailIdx = at;
             }
         }
 
         // Only cut the intro if there's a meaningful one before the marker —
         // avoids trimming postings that open directly with "Responsibilities:".
-        let stripped = result;
+        let stripped = text;
         if (earliestLeadIdx > 80) {
-            stripped = result.slice(earliestLeadIdx);
+            stripped = text.slice(earliestLeadIdx);
             if (earliestTailIdx !== -1) earliestTailIdx -= earliestLeadIdx;
         }
         if (earliestTailIdx > 0) {

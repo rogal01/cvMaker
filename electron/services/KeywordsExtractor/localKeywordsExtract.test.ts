@@ -188,6 +188,24 @@ describe('extractKeywords', () => {
         expect(keywords).not.toContain('Kubernetes');
     });
 
+    it('still cuts the benefits block when the intro names a tail marker', () => {
+        const posting = [
+            'Acme is an equal opportunity employer and has been building interactive maps for cities all over the world for twelve years.',
+            'We have been doing this with a small team of engineers and we care about the product we ship together.',
+            'Responsibilities',
+            'You will work with React and Docker.',
+            'Benefits & perks',
+            'A Kubernetes cluster of your own and a Terraform budget.',
+        ].join('\n');
+
+        const keywords = extract(posting);
+
+        expect(keywords).toContain('React');
+        expect(keywords).toContain('Docker');
+        expect(keywords.some((keyword) => keyword.includes('Kubernetes'))).toBe(false);
+        expect(keywords.some((keyword) => keyword.includes('Terraform'))).toBe(false);
+    });
+
     // The bugs below are open. Each test states the right result, so it starts
     // passing, and tells us, on the day the bug is fixed.
     describe('known bugs', () => {
